@@ -47,7 +47,14 @@ jobs:
       - name: Test and build
         env:
           NUMBER: ${{ steps.version.outputs.number }}
-        run: GITHUB_RUN_NUMBER=$NUMBER gradle :core:test :app:testReleaseUnitTest :app:assembleRelease :desktop:test
+        run: GITHUB_RUN_NUMBER=$NUMBER gradle --continue :core:test :app:testReleaseUnitTest :app:assembleRelease :desktop:test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: desktop/build/shots
+          retention-days: 1
+          if-no-files-found: ignore
       - run: cp app/build/outputs/apk/release/app-release.apk Kinora.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -57,6 +64,7 @@ jobs:
 
   windows:
     needs: android
+    if: inputs.publish
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
