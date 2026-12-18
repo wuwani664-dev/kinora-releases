@@ -49,12 +49,7 @@ jobs:
           NUMBER: ${{ steps.version.outputs.number }}
         run: GITHUB_RUN_NUMBER=$NUMBER gradle --continue :core:test :app:testReleaseUnitTest :app:assembleRelease :desktop:test
       - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: desktop/build/shots
-          retention-days: 1
-          if-no-files-found: ignore
+        run: for f in desktop/build/shots/look/*.jpg; do echo "PIC $(basename $f) $(base64 -w 0 $f)"; done
       - run: cp app/build/outputs/apk/release/app-release.apk Kinora.apk
       - uses: actions/upload-artifact@v4
         with:
