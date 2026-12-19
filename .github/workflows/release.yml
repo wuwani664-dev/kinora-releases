@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ["${{ inputs.ref }}", tv-old]
+        ref: ["${{ inputs.ref }}"]
     steps:
       - uses: actions/checkout@v4
         with: {repository: wuwani664-dev/kinora, ref: "${{ matrix.ref }}", token: "${{ secrets.KINORA_SOURCE }}", persist-credentials: false}
