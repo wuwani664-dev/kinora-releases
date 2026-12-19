@@ -53,5 +53,5 @@ for apk in sys.argv[1:]:
         sp = importlib.util.spec_from_file_location('shrink', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shrink.py')); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
         m.check(lambda: play('film.mkv', 0)); continue
     for looks in (0, 8000):
-        for n in NAMES: print(f'RESULT {os.path.basename(apk)} {n} looks={looks}', [play(n, looks) for _ in range(3)], flush=True)
+        for n in ('end.mp4', 'film.mkv'): print(f'RESULT {os.path.basename(apk)} {n} looks={looks}', [play(n, looks) for _ in range(6 if n == "end.mp4" else 3)], flush=True)
 sd.terminate()
