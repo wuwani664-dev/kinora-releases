@@ -1,117 +1,38 @@
 name: Release
-
-# Builds Kinora for Android and Windows from its private source and publishes both as one release.
-# Only started by hand, and only the owner can do that. Needs the secret KINORA_SOURCE: a token that can read the source.
+# Test branch: opens the app on an emulated TV and presses remote keys. Publishes nothing.
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: Branch to build
-        default: main
-      publish:
-        description: Publish it as an update (off = only test)
-        type: boolean
-        default: true
-
+      ref: {default: main}
+      publish: {type: boolean, default: false}
 permissions:
   contents: read
-
-concurrency: release
-
 jobs:
-  android:
+  tv:
     runs-on: ubuntu-latest
-    outputs:
-      number: ${{ steps.version.outputs.number }}
-      commit: ${{ steps.version.outputs.commit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ["${{ inputs.ref }}", tv-old]
     steps:
       - uses: actions/checkout@v4
-        with:
-          repository: wuwani664-dev/kinora
-          ref: ${{ inputs.ref }}
-          token: ${{ secrets.KINORA_SOURCE }}
-          persist-credentials: false
-      - id: version
-        # Goes on after the versions that were built in the source repository (the last one was 109).
-        run: |
-          echo "number=$((GITHUB_RUN_NUMBER + 200))" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-          cache-disabled: true # a cache here could be read by others
-      - name: Test and build
-        env:
-          NUMBER: ${{ steps.version.outputs.number }}
-        run: GITHUB_RUN_NUMBER=$NUMBER gradle --continue :core:test :app:testReleaseUnitTest :app:assembleRelease :desktop:test
-      - if: always()
-        run: for f in desktop/build/shots/look/*.jpg; do echo "PIC $(basename $f) $(base64 -w 0 $f)"; done
-      - run: cp app/build/outputs/apk/release/app-release.apk Kinora.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android
-          path: Kinora.apk
-          retention-days: 1
-
-  windows:
-    needs: android
-    if: inputs.publish
-    runs-on: windows-latest
-    steps:
+        with: {repository: wuwani664-dev/kinora, ref: "${{ matrix.ref }}", token: "${{ secrets.KINORA_SOURCE }}", persist-credentials: false}
       - uses: actions/checkout@v4
-        with:
-          repository: wuwani664-dev/kinora
-          ref: ${{ needs.android.outputs.commit }}
-          token: ${{ secrets.KINORA_SOURCE }}
-          persist-credentials: false
+        with: {path: runner, persist-credentials: false}
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+        with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.9", cache-disabled: true}
+      - run: GITHUB_RUN_NUMBER=900 gradle :app:assembleRelease -Pabis=x86
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
-          gradle-version: "8.9"
-          cache-disabled: true
-      - name: Get the mpv player (libmpv-2.dll)
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern 'mpv-dev-x86_64-2*.7z' -O mpv-dev.7z
-          mkdir -p desktop/resources/windows
-          7z e mpv-dev.7z -odesktop/resources/windows libmpv-2.dll -r -y
-          ls -l desktop/resources/windows/libmpv-2.dll
-      - name: Test on Windows, then build the installer
-        shell: bash
-        env:
-          NUMBER: ${{ needs.android.outputs.number }}
-        run: |
-          GITHUB_RUN_NUMBER=$NUMBER gradle -i :desktop:test :desktop:packageMsi
-          cp desktop/build/compose/binaries/main/msi/*.msi Kinora-Setup.msi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: Kinora-Setup.msi
-          retention-days: 1
-
-  publish:
-    needs: [android, windows]
-    if: inputs.publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ needs.android.outputs.number }}
-        run: |
-          gh release create "v0.1.$NUMBER" Kinora.apk Kinora-Setup.msi --repo "$GITHUB_REPOSITORY" \
-            --title "Kinora 0.1.$NUMBER" \
-            --notes "Android phone, TV box or tablet: open this page there and tap Kinora.apk. Windows: download and open Kinora-Setup.msi. The app also offers this update by itself."
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 runner/tv.py app/build/outputs/apk/release/app-release.apk
