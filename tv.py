@@ -44,6 +44,7 @@ def sheets(tag):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-start_number', str(a), '-i', '/tmp/f%02d.png', '-frames:v', '1', '-vf', 'tile=2x4:padding=6', '-q:v', '6', '/tmp/s.jpg'])
         print('PIC', f'{tag}{a // 8}.jpg', base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
 def start(): sh('shell', 'monkey', '-p', 'com.kinora.app', '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
+for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', s, '1')
 print(sh('install', '-r', sys.argv[1]))
 start(); snap('welcome', 14)
 for _ in range(5):
