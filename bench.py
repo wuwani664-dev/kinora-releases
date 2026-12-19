@@ -39,18 +39,18 @@ threading.Thread(target=http.server.ThreadingHTTPServer(('0.0.0.0', 6969), T).se
 for apk in sys.argv[1:]:
     print('=====', apk, subprocess.run(['adb', 'install', '-r', apk], capture_output=True, text=True).stdout.strip(), flush=True)
     for n in NAMES:
-        for r in range(3):
+        for r, looks in enumerate((0, 0, 3000, 8000)):
             sh('am', 'force-stop', 'com.kinora.app'); sh('pm', 'clear', 'com.kinora.app'); sh('rm', '-rf', '/sdcard/Android/data/com.kinora.app/files'); time.sleep(3); subprocess.run(['adb', 'logcat', '-c']); time.sleep(1)
             j = json.dumps({'streams': [{'name': 'T', 'infoHash': hashes[n], 'fileIdx': 0, 'sources': ['tracker:http://10.0.2.2:6969/announce']}]})
-            sh('am', 'start', '-n', 'com.kinora.app/.MainActivity', '--es', 'streams', base64.b64encode(j.encode()).decode())
+            sh('am', 'start', '-n', 'com.kinora.app/.MainActivity', '--es', 'looks', str(looks), '--es', 'streams', base64.b64encode(j.encode()).decode())
             end = time.time() + 75; log = ''
             while time.time() < end and 'first picture' not in log:
                 time.sleep(1); log = subprocess.run(['adb', 'logcat', '-d', '-v', 'epoch', '-s', 'KinoraTorrent:I', 'AndroidRuntime:E'], capture_output=True, text=True).stdout
             time.sleep(1); rows = [(float(m[1]), m[2]) for m in re.finditer(r'^\s*(\d+\.\d+).*?(?:KinoraTorrent|AndroidRuntime): (.*)$', log, re.M)]
             t0 = next((t for t, x in rows if x == 'TAP'), rows[0][0] if rows else 0)
             res = next((t - t0 for t, x in rows if x == 'first picture'), None)
-            print(f'RESULT {os.path.basename(apk)} {n} {"-" if res is None else round(res, 2)} s', flush=True)
-            if r == 0 or res is None:
+            print(f'RESULT {os.path.basename(apk)} {n} looks={looks} {"-" if res is None else round(res, 2)} s', flush=True)
+            if r in (0, 3) or res is None:
                 for t, x in rows[:30]: print(f'    {t - t0:6.2f}  {x[:170]}')
             sh('am', 'force-stop', 'com.kinora.app')
 sd.terminate()
