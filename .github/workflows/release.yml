@@ -59,7 +59,6 @@ jobs:
 
   windows:
     needs: android
-    if: inputs.publish
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +89,7 @@ jobs:
         env:
           NUMBER: ${{ needs.android.outputs.number }}
         run: |
-          GITHUB_RUN_NUMBER=$NUMBER gradle :desktop:test :desktop:packageMsi
+          GITHUB_RUN_NUMBER=$NUMBER gradle -i :desktop:test :desktop:packageMsi
           cp desktop/build/compose/binaries/main/msi/*.msi Kinora-Setup.msi
       - uses: actions/upload-artifact@v4
         with:
