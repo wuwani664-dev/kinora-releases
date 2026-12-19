@@ -11,9 +11,16 @@ permissions:
 jobs:
   speed:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ref: speed-bench, api: 30, pip: ""}
+          - {ref: bench-old, api: 30, pip: ""}
+          - {ref: speed-bench, api: 33, pip: "1"}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: wuwani664-dev/kinora, ref: "${{ inputs.ref }}", token: "${{ secrets.KINORA_SOURCE }}", persist-credentials: false}
+        with: {repository: wuwani664-dev/kinora, ref: "${{ matrix.ref }}", token: "${{ secrets.KINORA_SOURCE }}", persist-credentials: false}
       - uses: actions/checkout@v4
         with: {path: runner, persist-credentials: false}
       - uses: actions/setup-java@v4
@@ -30,10 +37,10 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           ram-size: 3072M
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: RATE=120 python3 runner/bench.py new.apk
+          script: PIP=${{ matrix.pip }} RATE=120 python3 runner/bench.py new.apk

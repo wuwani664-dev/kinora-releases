@@ -36,21 +36,22 @@ for i in $(seq {PEERS}); do sudo ip netns exec sw ip addr add 198.18.0.$((9+i))/
 sudo tc qdisc add dev v0 root netem delay {DELAY}ms limit 20000; sudo ip netns exec sw tc qdisc add dev v1 root netem delay {DELAY}ms limit 20000''').stderr)
 sd = subprocess.Popen(['sudo', 'ip', 'netns', 'exec', 'sw', sys.executable, __file__, 'seed'])
 threading.Thread(target=http.server.ThreadingHTTPServer(('0.0.0.0', 6969), T).serve_forever, daemon=True).start(); time.sleep(4)
+def play(n, looks):
+    sh('am', 'force-stop', 'com.kinora.app'); sh('pm', 'clear', 'com.kinora.app'); sh('rm', '-rf', '/sdcard/Android/data/com.kinora.app/files'); time.sleep(3); subprocess.run(['adb', 'logcat', '-c']); time.sleep(1)
+    j = json.dumps({'streams': [{'name': 'T', 'infoHash': hashes[n], 'fileIdx': 0, 'sources': ['tracker:http://10.0.2.2:6969/announce']}]})
+    sh('am', 'start', '-n', 'com.kinora.app/.MainActivity', '--es', 'looks', str(looks), '--es', 'streams', base64.b64encode(j.encode()).decode())
+    end = time.time() + 90; log = ''
+    while time.time() < end and 'first picture' not in log:
+        time.sleep(1); log = subprocess.run(['adb', 'logcat', '-d', '-v', 'epoch', '-s', 'KinoraTorrent:I', 'AndroidRuntime:E'], capture_output=True, text=True).stdout
+    rows = [(float(m[1]), m[2]) for m in re.finditer(r'^\s*(\d+\.\d+).*?(?:KinoraTorrent|AndroidRuntime): (.*)$', log, re.M)]
+    t0 = next((t for t, x in rows if x == 'TAP'), 0)
+    return next((round(t - t0, 2) for t, x in rows if x == 'first picture'), None)
 for apk in sys.argv[1:]:
     print('=====', apk, subprocess.run(['adb', 'install', '-r', apk], capture_output=True, text=True).stdout.strip(), flush=True)
-    for n in NAMES:
-        for r, looks in enumerate((0, 0, 3000, 8000)):
-            sh('am', 'force-stop', 'com.kinora.app'); sh('pm', 'clear', 'com.kinora.app'); sh('rm', '-rf', '/sdcard/Android/data/com.kinora.app/files'); time.sleep(3); subprocess.run(['adb', 'logcat', '-c']); time.sleep(1)
-            j = json.dumps({'streams': [{'name': 'T', 'infoHash': hashes[n], 'fileIdx': 0, 'sources': ['tracker:http://10.0.2.2:6969/announce']}]})
-            sh('am', 'start', '-n', 'com.kinora.app/.MainActivity', '--es', 'looks', str(looks), '--es', 'streams', base64.b64encode(j.encode()).decode())
-            end = time.time() + 75; log = ''
-            while time.time() < end and 'first picture' not in log:
-                time.sleep(1); log = subprocess.run(['adb', 'logcat', '-d', '-v', 'epoch', '-s', 'KinoraTorrent:I', 'AndroidRuntime:E'], capture_output=True, text=True).stdout
-            time.sleep(1); rows = [(float(m[1]), m[2]) for m in re.finditer(r'^\s*(\d+\.\d+).*?(?:KinoraTorrent|AndroidRuntime): (.*)$', log, re.M)]
-            t0 = next((t for t, x in rows if x == 'TAP'), rows[0][0] if rows else 0)
-            res = next((t - t0 for t, x in rows if x == 'first picture'), None)
-            print(f'RESULT {os.path.basename(apk)} {n} looks={looks} {"-" if res is None else round(res, 2)} s', flush=True)
-            if r in (0, 3) or res is None:
-                for t, x in rows[:30]: print(f'    {t - t0:6.2f}  {x[:170]}')
-            sh('am', 'force-stop', 'com.kinora.app')
+    if os.environ.get('PIP'):
+        import importlib.util
+        sp = importlib.util.spec_from_file_location('shrink', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shrink.py')); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+        m.check(lambda: play('film.mkv', 0)); continue
+    for looks in (0, 8000):
+        for n in NAMES: print(f'RESULT {os.path.basename(apk)} {n} looks={looks}', [play(n, looks) for _ in range(3)], flush=True)
 sd.terminate()
