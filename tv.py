@@ -52,8 +52,11 @@ for _ in range(5):
     print([t for _, t, *_ in nodes()][:4]); time.sleep(2)
 snap('after welcome', 5)
 if any("Who's watching" in t for _, t, *_ in nodes()): press(DOWN, 'chooser down'); press(OK, 'chooser ok', 5)
+time.sleep(15)
+# From here only the remote: start again without a finger on the screen.
+sh('shell', 'am', 'force-stop', 'com.kinora.app'); sh('shell', 'input', 'keyevent', '3'); time.sleep(2); sh('shell', 'input', 'keyevent', DOWN); time.sleep(1); start()
 snap('home loaded', 25)
-for i in range(3): press(DOWN, f'down {i+1}')
+press(DOWN, 'down 1'); press(DOWN, 'down 2')
 press(RIGHT, 'right'); press(OK, 'title opens', 9)
 press(DOWN, 'title down'); press(DOWN, 'title down 2'); press(UP, 'title up'); press(UP, 'title up 2')
 sh('shell', 'input', 'keyevent', OK); time.sleep(6)
