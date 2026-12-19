@@ -32,30 +32,35 @@ def tap_text(t):
             x1, y1, x2, y2 = map(int, re.findall(r'\d+', b)); sh('shell', 'input', 'tap', str((x1+x2)//2), str((y1+y2)//2)); return True
     return False
 UP, DOWN, LEFT, RIGHT, OK, BACK = '19', '20', '21', '22', '23', '4'
-for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', s, '0')
+steps = []
+def snap(name, wait=1.2):
+    time.sleep(wait)
+    n = len(steps); open('/tmp/s.png', 'wb').write(sh('exec-out', 'screencap', '-p', raw=True))
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', '/tmp/s.png', '-vf', 'scale=640:-1', f'/tmp/f{n:02}.png'])
+    steps.append(name); print('STEP', n, name, flush=True)
+def press(k, name, wait=1.2): sh('shell', 'input', 'keyevent', k); snap(name, wait)
+def sheets(tag):
+    for a in range(0, len(steps), 8):
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-start_number', str(a), '-i', '/tmp/f%02d.png', '-frames:v', '1', '-vf', 'tile=2x4:padding=6', '-q:v', '6', '/tmp/s.jpg'])
+        print('PIC', f'{tag}{a // 8}.jpg', base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
+def start(): sh('shell', 'monkey', '-p', 'com.kinora.app', '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1')
 print(sh('install', '-r', sys.argv[1]))
-print(sh('shell', 'wm', 'size'), sh('shell', 'wm', 'density'))
-sh('shell', 'monkey', '-p', 'com.kinora.app', '-c', 'android.intent.category.LEANBACK_LAUNCHER', '1'); time.sleep(12)
-shot('a-welcome')
-for _ in range(14):
-    f = key(DOWN)
-    if f and 'without an account' in f[0]: break
-key(OK, 4)
-print('now:', [t for _, t, *_ in nodes()][:3]); shot('b-after')
-# the profile chooser, when there is one
-if any("Who's watching" in t for _, t, *_ in nodes()): key(DOWN); key(OK, 4)
-time.sleep(15); shot('c-home'); print('HOME focus', focus())
-for k in (DOWN, DOWN, DOWN, DOWN, DOWN): key(k)
-shot('d-row')
-key(OK, 10); shot('e-title'); print('TITLE focus', focus())
-for k in (DOWN, DOWN, DOWN, UP, UP, UP): key(k)
-key(BACK, 3); print('back on home', focus())
-key(DOWN); key(DOWN)
-key(BACK, 2); shot('f-back')
-for k in (RIGHT,) * 5: key(k)
-key(OK, 3); shot('g-settings')
-for k in (DOWN, DOWN, OK): key(k, 1.5)
-shot('h-page')
-for k in (BACK, BACK, BACK): key(k, 1.5)
-print(sh('shell', 'dumpsys activity activities | grep -m1 ResumedActivity'))
+start(); snap('welcome', 14)
+for _ in range(5):
+    if tap_text('Continue without an account'): break
+    print([t for _, t, *_ in nodes()][:4]); time.sleep(2)
+snap('after welcome', 5)
+if any("Who's watching" in t for _, t, *_ in nodes()): press(DOWN, 'chooser down'); press(OK, 'chooser ok', 5)
+snap('home loaded', 25)
+for i in range(5): press(DOWN, f'down {i+1}')
+press(OK, 'title opens', 9)
+press(DOWN, 'title down'); press(DOWN, 'title down 2'); press(UP, 'title up'); press(UP, 'title up 2'); press(UP, 'title up 3')
+press(BACK, 'back to home', 2); press(DOWN, 'home down'); press(DOWN, 'home down 2')
+press(BACK, 'home back', 2)
+for i in range(5): press(RIGHT, f'right {i+1}', 0.8)
+press(OK, 'ok', 2); press(DOWN, 'down'); press(DOWN, 'down'); press(OK, 'ok', 2); press(BACK, 'back', 2); press(BACK, 'back', 2); press(BACK, 'back', 2)
+sheets('p'); steps.clear()
+for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', s, '0')
+sh('shell', 'am', 'force-stop', 'com.kinora.app'); start(); snap('no animations', 12)
+press(DOWN, 'chooser'); press(OK, 'ok', 10); press(DOWN, 'down'); sheets('still')
 print(sh('logcat', '-d', '-s', 'AndroidRuntime:E')[-3000:])
