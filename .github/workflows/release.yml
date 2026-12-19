@@ -59,6 +59,7 @@ jobs:
 
   windows:
     needs: android
+    if: inputs.publish
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
