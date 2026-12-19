@@ -12,6 +12,10 @@ on:
         description: Publish it as an update (off = only test)
         type: boolean
         default: true
+      windows:
+        description: Also build the Windows version (off = only Android, PCs get no update)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -57,6 +61,7 @@ jobs:
 
   windows:
     needs: android
+    if: inputs.windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +102,8 @@ jobs:
 
   publish:
     needs: [android, windows]
-    if: inputs.publish
+    # Windows may be left out, but not fail.
+    if: ${{ !cancelled() && inputs.publish && needs.android.result == 'success' && (needs.windows.result == 'success' || !inputs.windows) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -109,6 +115,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.android.outputs.number }}
         run: |
-          gh release create "v0.1.$NUMBER" Kinora.apk Kinora-Setup.msi --repo "$GITHUB_REPOSITORY" \
+          FILES="Kinora.apk"
+          PC="Windows: download and open Kinora-Setup.msi."
+          if [ "${{ inputs.windows }}" = "true" ]; then FILES="$FILES Kinora-Setup.msi"; else
+            LAST=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" -q '[.[]|select(any(.assets[];.name=="Kinora-Setup.msi"))][0].tag_name')
+            PC="Windows: nothing new here, the newest one is https://github.com/$GITHUB_REPOSITORY/releases/tag/$LAST"
+          fi
+          gh release create "v0.1.$NUMBER" $FILES --repo "$GITHUB_REPOSITORY" \
             --title "Kinora 0.1.$NUMBER" \
-            --notes "Android phone, TV box or tablet: open this page there and tap Kinora.apk. Windows: download and open Kinora-Setup.msi. The app also offers this update by itself."
+            --notes "Android phone, TV box or tablet: open this page there and tap Kinora.apk. $PC The app also offers this update by itself."
