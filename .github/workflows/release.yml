@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: "8.9", cache-disabled: true}
       - run: |
-          GITHUB_RUN_NUMBER=900 gradle :app:assembleRelease -Pabis=x86_64 && cp app/build/outputs/apk/release/app-release.apk new.apk
+          GITHUB_RUN_NUMBER=900 gradle :core:test :app:assembleRelease -Pabis=x86_64 && cp app/build/outputs/apk/release/app-release.apk new.apk
           pip install -q libtorrent
           which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -36,4 +36,4 @@ jobs:
           ram-size: 3072M
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 runner/bench.py new.apk
+          script: RATE=120 python3 runner/bench.py new.apk

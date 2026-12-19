@@ -39,8 +39,8 @@ threading.Thread(target=http.server.ThreadingHTTPServer(('0.0.0.0', 6969), T).se
 for apk in sys.argv[1:]:
     print('=====', apk, subprocess.run(['adb', 'install', '-r', apk], capture_output=True, text=True).stdout.strip(), flush=True)
     for n in NAMES:
-        for r in range(2):
-            sh('pm', 'clear', 'com.kinora.app'); subprocess.run(['adb', 'logcat', '-c'])
+        for r in range(3):
+            sh('am', 'force-stop', 'com.kinora.app'); sh('pm', 'clear', 'com.kinora.app'); sh('rm', '-rf', '/sdcard/Android/data/com.kinora.app/files'); time.sleep(3); subprocess.run(['adb', 'logcat', '-c']); time.sleep(1)
             j = json.dumps({'streams': [{'name': 'T', 'infoHash': hashes[n], 'fileIdx': 0, 'sources': ['tracker:http://10.0.2.2:6969/announce']}]})
             sh('am', 'start', '-n', 'com.kinora.app/.MainActivity', '--es', 'streams', base64.b64encode(j.encode()).decode())
             end = time.time() + 75; log = ''
@@ -51,6 +51,6 @@ for apk in sys.argv[1:]:
             res = next((t - t0 for t, x in rows if x == 'first picture'), None)
             print(f'RESULT {os.path.basename(apk)} {n} {"-" if res is None else round(res, 2)} s', flush=True)
             if r == 0 or res is None:
-                for t, x in rows[:45]: print(f'    {t - t0:6.2f}  {x[:170]}')
+                for t, x in rows[:30]: print(f'    {t - t0:6.2f}  {x[:170]}')
             sh('am', 'force-stop', 'com.kinora.app')
 sd.terminate()
