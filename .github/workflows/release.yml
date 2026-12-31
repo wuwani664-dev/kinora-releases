@@ -38,7 +38,7 @@ jobs:
       - id: version
         # Goes on after the versions that were built in the source repository (the last one was 109).
         run: |
-          echo "number=$((GITHUB_RUN_NUMBER + 200))" >> "$GITHUB_OUTPUT"
+          echo "number=$((GITHUB_RUN_NUMBER + 201))" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
